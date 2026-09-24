@@ -1,0 +1,2636 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <title>Constructeur d'API HAL</title>
+
+    <style>
+        :root {
+            --inria-red: #e30613;
+            --inria-red-dark: #c9000b;
+            --inria-dark: #333333;
+            --inria-grey: #666666;
+            --inria-light-grey: #f5f5f5;
+            --inria-border: #d9d9d9;
+            --inria-blue: #0066a1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--inria-dark);
+            background-color: #ffffff;
+            line-height: 1.5;
+        }
+
+        /* Conteneur principal */
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 30px 40px 60px;
+        }
+
+        /* Titres */
+        h1 {
+            margin: 0 0 30px;
+            padding-bottom: 15px;
+            border-bottom: 4px solid var(--inria-red);
+            color: var(--inria-dark);
+            font-size: 30px;
+            font-weight: 600;
+        }
+
+        h2 {
+            margin: 0 0 20px;
+            color: var(--inria-dark);
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        h3 {
+            margin: 20px 0 15px;
+            color: var(--inria-dark);
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        /* Sections */
+        .form-section {
+            margin-bottom: 25px;
+            padding: 25px;
+            background-color: #ffffff;
+            border: 1px solid var(--inria-border);
+            border-radius: 2px;
+        }
+
+        .form-section h2 {
+            margin: -25px -25px 20px;
+            padding: 13px 20px;
+            background-color: var(--inria-light-grey);
+            border-bottom: 1px solid var(--inria-border);
+        }
+
+        /* Formulaires */
+        label {
+            color: var(--inria-dark);
+            font-weight: 600;
+        }
+
+        select,
+        input[type="text"] {
+            min-height: 40px;
+            padding: 8px 12px;
+            border: 1px solid #c8c8c8;
+            border-radius: 2px;
+            background-color: #ffffff;
+            color: var(--inria-dark);
+            font-size: 14px;
+        }
+
+        select:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--inria-red);
+            box-shadow: 0 0 0 2px rgba(227, 6, 19, 0.12);
+        }
+
+        input[type="checkbox"] {
+            accent-color: var(--inria-red);
+        }
+
+        /* Critères fq */
+        .fq-criterion {
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .fq-criterion label {
+            min-width: 180px;
+        }
+
+        .operator-select {
+            width: 80px;
+        }
+
+        .fq-criterion select:not(.operator-select) {
+            flex: 1 1 300px;
+        }
+
+        .fq-criterion input {
+            flex: 2 1 400px;
+        }
+
+        /* Champs fl */
+        #fl-container {
+            column-count: 3;
+            column-gap: 35px;
+        }
+
+        .fl-field {
+            margin-bottom: 7px;
+            break-inside: avoid;
+        }
+
+        .fl-field label {
+            font-weight: normal;
+            cursor: pointer;
+        }
+
+        /* Boutons */
+        button {
+            padding: 10px 20px;
+            border: 1px solid var(--inria-red);
+            border-radius: 2px;
+            background-color: var(--inria-red);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease,
+                        border-color 0.15s ease;
+        }
+
+        button:hover {
+            background-color: var(--inria-red-dark);
+            border-color: var(--inria-red-dark);
+        }
+
+        button.secondary {
+            background-color: #ffffff;
+            color: var(--inria-red);
+        }
+
+        button.secondary:hover {
+            background-color: #f8f8f8;
+        }
+
+        /* Bouton principal */
+        #generate-button {
+            margin-bottom: 25px;
+            padding: 12px 24px;
+            font-size: 15px;
+        }
+
+        /* URL générée */
+        #url-section {
+            margin: 25px 0;
+            padding: 20px 25px;
+            background-color: #f7f7f7;
+            border: 1px solid var(--inria-border);
+            border-left: 4px solid var(--inria-red);
+            border-radius: 2px;
+
+            /*
+             * Permet de conserver un espace au-dessus du bloc
+             * lorsqu'on utilise scrollIntoView / scrollTo.
+             */
+            scroll-margin-top: 20px;
+        }
+
+        #url-section h3 {
+            margin-top: 0;
+        }
+
+        #generated-url {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #editable-url {
+            flex-grow: 1;
+            width: 100%;
+            margin: 0;
+            padding: 10px 12px;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 13px;
+            background-color: #ffffff;
+        }
+
+        #generated-url button {
+            flex-shrink: 0;
+        }
+
+        #result-count {
+            margin: 15px 0;
+            font-weight: 600;
+        }
+
+        #url-section .url-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        #url-section .url-actions button {
+            margin: 0;
+        }
+
+        /* Zone de résultats */
+        #result {
+            margin-top: 30px;
+        }
+
+        #result h3 {
+            margin-bottom: 15px;
+        }
+
+        #loading-message {
+            padding: 15px;
+            background-color: var(--inria-light-grey);
+            border-left: 4px solid var(--inria-red);
+        }
+
+        /* Tableau */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        th,
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--inria-border);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: var(--inria-light-grey);
+            border-bottom: 2px solid var(--inria-red);
+            color: var(--inria-dark);
+            font-weight: 600;
+        }
+
+        tbody tr:hover {
+            background-color: #fafafa;
+        }
+
+        /* Liens */
+        a {
+            color: var(--inria-blue);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        /* Note explicative */
+        .info-text {
+            margin-top: 15px;
+            color: var(--inria-grey);
+            font-size: 13px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1000px) {
+            #fl-container {
+                column-count: 2;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 25px;
+            }
+
+            .form-section {
+                padding: 18px;
+            }
+
+            .form-section h2 {
+                margin: -18px -18px 18px;
+            }
+
+            #fl-container {
+                column-count: 1;
+            }
+
+            #generated-url {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #generated-url button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Constructeur d'API HAL</h1>
+
+    <!-- =============================================
+         Étape 1 : Critères de recherche
+         ============================================= -->
+    <div class="form-section">
+
+        <h2>1. Critères de recherche</h2>
+
+        <div style="margin-bottom: 15px;">
+
+            <label for="q-field">
+                Champ pour la recherche (q=) :
+            </label>
+
+            <select id="q-field">
+                <option value="">-- Sélectionnez un champ --</option>
+            </select>
+
+            <label for="q">
+                Valeur :
+            </label>
+
+            <input
+                type="text"
+                id="q"
+                placeholder="Mot-clé ou expression"
+                style="width: 300px;"
+            >
+
+        </div>
+
+        <div id="fq-container">
+            <!-- Les critères fq seront ajoutés dynamiquement -->
+        </div>
+
+        <p class="info-text">
+            <i>
+                Astuces: ◆ pour rechercher dans tous les centres Inria et leurs composantes, sélectionner "Structure (ID)" et coller &nbsp;:
+                (419153 OR 418153 OR 1225627 OR 1225635 OR 104751 OR 1175218 OR 34586 OR 2497 OR 1096051 OR 129671 OR 104752 OR 118511 OR 454310 OR 1225635 OR 1225627)
+                 ◆ exemple pour une période : [2018 TO 2026]
+            </i>
+        </p>
+
+    </div>
+
+
+    <!-- =============================================
+         Étape 2 : Champs à afficher
+         ============================================= -->
+    <div class="form-section">
+
+        <h2>2. Champs à afficher (fl=)</h2>
+
+        <div id="fl-container">
+            <!-- Les cases à cocher pour fl seront ajoutées dynamiquement -->
+        </div>
+
+    </div>
+
+
+    <!-- =============================================
+         Étape 3 : Critère de tri
+         ============================================= -->
+    <div class="form-section">
+
+        <h2>3. Critère de tri (sort=)</h2>
+
+        <div style="
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        ">
+
+            <label
+                for="sort-field"
+                style="min-width: 180px;"
+            >
+                Champ de tri :
+            </label>
+
+            <select
+                id="sort-field"
+                style="flex-grow: 1;"
+            >
+                <option value="">-- Aucun tri --</option>
+                <!-- Les options seront ajoutées dynamiquement -->
+            </select>
+
+            <label for="sort-order">
+                Ordre :
+            </label>
+
+            <select id="sort-order">
+                <option value="asc">Ascendant</option>
+                <option value="desc">Descendant</option>
+            </select>
+
+        </div>
+
+    </div>
+
+
+    <!-- =============================================
+         Bouton pour générer l'API
+         ============================================= -->
+    <button
+        id="generate-button"
+        onclick="generateAPI()"
+    >
+        Générer l'API et afficher les résultats
+    </button>
+
+
+    <!-- =============================================
+         Zone pour l'URL générée
+         ============================================= -->
+    <div
+        id="url-section"
+        style="display: none;"
+    >
+
+        <h3>URL générée :</h3>
+
+        <div id="generated-url">
+
+            <input
+                type="text"
+                id="editable-url"
+                readonly
+            >
+
+            <button onclick="validateEditedURL()">
+                Valider
+            </button>
+
+        </div>
+
+        <p id="result-count"></p>
+
+        <div class="url-actions">
+
+            <button
+                class="secondary"
+                onclick="editRequest()"
+            >
+                Modifier la requête
+            </button>
+
+            <button
+                onclick="relaunchAPI()"
+            >
+                Relancer la requête
+            </button>
+
+            <button
+                onclick="exportToCSV()"
+            >
+                Exporter en CSV
+            </button>
+
+            <button
+                onclick="exportToExcel()"
+            >
+                Exporter en Excel
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- =============================================
+         Zone de résultats
+         ============================================= -->
+    <div id="result"></div>
+
+
+
+<p class="info-text">Conçu par le pôle Archive Ouvertes (IES-DCIS-DGDS) archive-ouverte^inria.fr. Dernière mise à jour : septembre 2026</p>
+
+
+<script>
+
+    // =============================================
+    // Définition CENTRALISÉE de tous les champs disponibles
+    // =============================================
+
+    const allFields = [
+
+        {
+            id: "uri_s",
+            label: "URI",
+            mandatory: true,
+            displayOnly: true,
+            searchField: "uri_s"
+        },
+
+        {
+            id: "title_s",
+            label: "Titre",
+            checked: true,
+            searchField: "title_t"
+        },
+
+        {
+            id: "subTitle_s",
+            label: "Sous-Titre",
+            searchField: "subTitle_t"
+        },
+
+        {
+            id: "submitType_s",
+            label: "Type de dépôt",
+            searchField: "submitType_s"
+        },
+
+        {
+            id: "halId_s",
+            label: "Hal ID",
+            checked: true,
+            searchField: "halId_s"
+        },
+
+        {
+            id: "authFullName_s",
+            label: "Auteur (Prénom Nom)",
+            isArray: true,
+            addQuotes: true,
+            searchField: "authFullName_t"
+        },
+
+        {
+            id: "publisher_s",
+            label: "Editeur (hors revues)",
+            isArray: true,
+            addQuotes: true,
+            searchField: "publisher_t"
+        },
+
+        {
+            id: "journalPublisher_t",
+            label: "Editeur (Revues)",
+            isArray: true,
+            addQuotes: true,
+            searchField: "journalPublisher_t"
+        },
+
+        {
+            id: "structId_i",
+            label: "Structure (ID)",
+            searchField: "structId_i"
+        },
+
+        {
+            id: "rteamStructAcronym_s",
+            label: "Structure - Equipe de recherche (Acronyme)",
+            searchField: "rteamStructAcronym_t"
+        },
+
+        {
+            id: "collCode_s",
+            label: "Collection",
+            searchField: "collCode_s"
+        },
+
+        {
+            id: "publicationDateY_i",
+            label: "Année de publication",
+            checked: true,
+            searchField: "publicationDateY_i"
+        },
+
+        {
+            id: "submittedDateY_i",
+            label: "Année de dépôt",
+            searchField: "submittedDateY_i"
+        },
+
+        {
+            id: "conferenceStartDateY_i",
+            label: "Congrès (Année de début)",
+            searchField: "conferenceStartDateY_i"
+        },
+
+        {
+            id: "journalTitle_s",
+            label: "Revue (Titre)",
+            searchField: "journalTitle_t"
+        },
+
+        {
+            id: "journalId_i",
+            label: "Revue (ID AuréHal)",
+            searchField: "journalId_i"
+        },
+
+        {
+            id: "anrProject_s",
+            label: "ANR (code projet)",
+            searchField: "anrProject_t"
+        },
+
+        {
+            id: "contributorFullName_s",
+            label: "Contributeur (déposant)",
+            searchField: "contributorFullName_s"
+        },
+
+        {
+            id: "infrastructure_s",
+            label: "Infrastructure",
+            searchField: "infrastructure_t"
+        },
+
+        {
+            id: "docSubType_s",
+            label: "Sous-Type de doc",
+            searchField: "docSubType_s"
+        },
+
+        {
+            id: "anrProjectAcronym_s",
+            label: "Financement ANR",
+            searchField: "anrProjectAcronym_s"
+        },   
+
+        {
+            id: "europeanProjectAcronym_s",
+            label: "Financement Europe",
+            searchField: "europeanProjectAcronym_s"
+        },   
+
+        {
+            id: "licence_s",
+            label: "Licence",
+            searchField: "licence_t"
+        },
+
+
+
+        {
+            id: "instance_s",
+            label: "Portail (instance)",
+            searchField: "instance_s"
+        },
+
+        {
+            id: "abstract_s",
+            label: "Résumé",
+            searchField: "abstract_t"
+        },
+
+        {
+            id: "docType_s",
+            label: "Type de document",
+            searchField: "docType_s"
+        },
+
+        {
+            id: "volume_s",
+            label: "Volume",
+            searchField: "volume_s"
+        },
+
+        {
+            id: "fulltext_t",
+            label: "Texte intégral des PDF"
+        },
+
+        {
+            id: "funding_s",
+            label: "Financement",
+            searchField: "funding_t"
+        },
+
+        {
+            id: "doiId_s",
+            label: "DOI",
+            searchField: "doiId_s"
+        },
+
+        {
+            id: "collaboration_s",
+            label: "Collaboration/Projet",
+            searchField: "collaboration_sci"
+        },
+
+        {
+            id: "comment_s",
+            label: "Commentaire",
+            searchField: "comment_t"
+        },
+
+        {
+            id: "conferenceTitle_s",
+            label: "Congrès (Titre)",
+            searchField: "conferenceTitle_t"
+        },
+
+        {
+            id: "keyword_s",
+            label: "Mots-clés",
+            isArray: true,
+            searchField: "keyword_t"
+        },
+
+        {
+            id: "source_s",
+            label: "Source",
+            isArray: true,
+            searchField: "source_s"
+        },
+
+
+        {
+            id: "authorWithAffiliation",
+            label: "Auteur+affiliation",
+            isArray: true,
+            displayOnly: true
+        }
+
+    ];
+
+
+    // =============================================
+    // Tri alphabétique par libellé
+    // =============================================
+
+    const sortedFields = [...allFields].sort(
+        (a, b) => a.label.localeCompare(b.label)
+    );
+
+
+    // =============================================
+    // Filtrer les champs pour la recherche (q et fq)
+    // =============================================
+
+    const searchFields = sortedFields
+        .filter(field => !field.displayOnly)
+        .map(field => ({
+            id: field.searchField || field.id,
+            label: field.label,
+            addQuotes: field.addQuotes,
+            isArray: field.isArray
+        }));
+
+
+    // =============================================
+    // Filtrer les champs pour l'affichage (fl)
+    // =============================================
+
+    const displayFields = [...sortedFields];
+
+
+    // =============================================
+    // Nombre maximal de critères fq
+    // =============================================
+
+    const maxFqCriteria = 4;
+
+
+    // =============================================
+    // Variables globales
+    // =============================================
+
+    let currentURL = "";
+    let currentParams = {};
+    let resultData = null;
+
+
+    // =============================================
+    // Fonction pour formater les auteurs avec affiliations
+    //
+    // Format HAL :
+    //
+    // 53884-15184_FacetSep_Stefano Zacchiroli_JoinSep_498515_FacetSep_Software Heritage
+    //
+    // Devient :
+    //
+    // Stefano Zacchiroli - 498515 - Software Heritage
+    // =============================================
+
+    function formatAuthorWithAffiliation(entry) {
+
+        const parts = entry.split("_FacetSep_");
+
+        if (parts.length === 3) {
+
+            /*
+             * parts[0] :
+             * 53884-15184
+             *
+             * parts[1] :
+             * Stefano Zacchiroli_JoinSep_498515
+             *
+             * parts[2] :
+             * Software Heritage
+             */
+
+            const authorParts = parts[1].split("_JoinSep_");
+
+            if (authorParts.length === 2) {
+
+                const authorName = authorParts[0].trim();
+                const affiliationID = authorParts[1].trim();
+                const affiliationName = parts[2].trim();
+
+                if (
+                    authorName &&
+                    affiliationID &&
+                    affiliationName
+                ) {
+                    return `${authorName} - ${affiliationID} - ${affiliationName}`;
+                }
+            }
+        }
+
+        /*
+         * Si le format n'est pas celui attendu,
+         * on conserve l'entrée originale.
+         */
+
+        return entry;
+    }
+
+
+    // =============================================
+    // Initialisation du formulaire
+    // =============================================
+
+    function initForm() {
+
+        // -----------------------------------------
+        // Initialiser la liste déroulante pour q
+        // -----------------------------------------
+
+        const qFieldSelect = document.getElementById("q-field");
+
+        searchFields.forEach(field => {
+
+            const option = document.createElement("option");
+
+            option.value = field.id;
+            option.textContent = field.label;
+
+            qFieldSelect.appendChild(option);
+
+        });
+
+
+        // -----------------------------------------
+        // Initialiser les critères fq
+        // -----------------------------------------
+
+        const fqContainer =
+            document.getElementById("fq-container");
+
+        for (let i = 1; i <= maxFqCriteria; i++) {
+
+            const criterionDiv =
+                document.createElement("div");
+
+            criterionDiv.className = "fq-criterion";
+
+
+            // Label
+
+            const label =
+                document.createElement("label");
+
+            label.setAttribute(
+                "for",
+                `fq${i}`
+            );
+
+            label.textContent =
+                `Critère ${i} (fq=):`;
+
+
+            // Opérateur
+
+            const operatorSelect =
+                document.createElement("select");
+
+            operatorSelect.className =
+                "operator-select";
+
+            operatorSelect.id =
+                `fq${i}-operator`;
+
+            operatorSelect.innerHTML = `
+                <option value="=">=</option>
+                <option value="NOT">NOT</option>
+            `;
+
+
+            // Champ
+
+            const select =
+                document.createElement("select");
+
+            select.id = `fq${i}`;
+
+
+            const emptyOption =
+                document.createElement("option");
+
+            emptyOption.value = "";
+
+            emptyOption.textContent =
+                "-- Sélectionnez un critère --";
+
+            select.appendChild(emptyOption);
+
+
+            searchFields.forEach(field => {
+
+                const option =
+                    document.createElement("option");
+
+                option.value = field.id;
+                option.textContent = field.label;
+
+                select.appendChild(option);
+
+            });
+
+
+            // Valeur
+
+            const input =
+                document.createElement("input");
+
+            input.type = "text";
+            input.id = `fq${i}-value`;
+            input.placeholder = "Valeur";
+
+
+            // Assemblage
+
+            criterionDiv.appendChild(label);
+            criterionDiv.appendChild(operatorSelect);
+            criterionDiv.appendChild(select);
+            criterionDiv.appendChild(input);
+
+            fqContainer.appendChild(criterionDiv);
+        }
+
+
+        // -----------------------------------------
+        // Initialiser les cases à cocher pour fl
+        // -----------------------------------------
+
+        const flContainer =
+            document.getElementById("fl-container");
+
+        displayFields.forEach(field => {
+
+            const div =
+                document.createElement("div");
+
+            div.className = "fl-field";
+
+
+            const checkbox =
+                document.createElement("input");
+
+            checkbox.type = "checkbox";
+            checkbox.id = field.id;
+
+            checkbox.checked =
+                field.checked || false;
+
+            checkbox.disabled =
+                field.mandatory || false;
+
+            checkbox.style.marginRight = "8px";
+
+
+            const label =
+                document.createElement("label");
+
+            label.setAttribute(
+                "for",
+                field.id
+            );
+
+            label.textContent =
+                `${field.label}${field.mandatory ? " (obligatoire)" : ""}`;
+
+
+            div.appendChild(checkbox);
+            div.appendChild(label);
+
+            flContainer.appendChild(div);
+
+        });
+
+
+        // -----------------------------------------
+        // Initialiser la liste déroulante pour le tri
+        // -----------------------------------------
+
+        const sortFieldSelect =
+            document.getElementById("sort-field");
+
+        sortedFields.forEach(field => {
+
+            const option =
+                document.createElement("option");
+
+            option.value = field.id;
+            option.textContent = field.label;
+
+            /*
+             * NOUVEAU :
+             * Année de publication sélectionnée
+             * par défaut.
+             */
+
+            if (field.id === "publicationDateY_i") {
+                option.selected = true;
+            }
+
+            sortFieldSelect.appendChild(option);
+
+        });
+
+
+        // -----------------------------------------
+        // NOUVEAU :
+        // ordre descendant par défaut
+        // -----------------------------------------
+
+        document.getElementById("sort-order").value = "desc";
+
+    }
+
+
+    // =============================================
+    // Appeler l'initialisation au chargement
+    // =============================================
+
+    window.onload = initForm;
+
+
+    // =============================================
+    // Fonction utilitaire :
+    // faire défiler jusqu'à l'URL générée
+    // =============================================
+
+    function scrollToGeneratedURL() {
+
+        const urlSection =
+            document.getElementById("url-section");
+
+        if (!urlSection) {
+            return;
+        }
+
+        /*
+         * Petit délai afin de laisser le navigateur
+         * afficher le bloc avant de faire défiler.
+         */
+
+        setTimeout(() => {
+
+            const y =
+                urlSection.getBoundingClientRect().top
+                + window.scrollY
+                - 20;
+
+            window.scrollTo({
+                top: y,
+                behavior: "smooth"
+            });
+
+        }, 100);
+
+    }
+
+
+    // =============================================
+    // Fonction pour générer l'API et afficher les résultats
+    // =============================================
+
+    async function generateAPI() {
+
+        // -----------------------------------------
+        // Récupérer le champ et la valeur pour q
+        // -----------------------------------------
+
+        const qField =
+            document.getElementById("q-field").value;
+
+        const qValue =
+            document.getElementById("q").value;
+
+
+        // -----------------------------------------
+        // Récupérer les critères fq
+        // -----------------------------------------
+
+        let fqParams = [];
+
+        for (let i = 1; i <= maxFqCriteria; i++) {
+
+            const fqField =
+                document.getElementById(`fq${i}`).value;
+
+            const fqOperator =
+                document.getElementById(`fq${i}-operator`).value;
+
+            const fqValue =
+                document.getElementById(`fq${i}-value`).value;
+
+
+            if (fqField && fqValue) {
+
+                const fieldDef =
+                    searchFields.find(
+                        f => f.id === fqField
+                    );
+
+                let processedValue = fqValue;
+
+
+                if (fieldDef && fieldDef.addQuotes) {
+                    processedValue = `"${fqValue}"`;
+                }
+
+
+                if (
+                    processedValue.includes(" ")
+                    ||
+                    processedValue.includes("[")
+                ) {
+
+                    const parts =
+                        processedValue.split(
+                            /(AND|TO|\[|\])/
+                        );
+
+                    const encodedParts =
+                        parts.map(part => {
+
+                            if (
+                                part.trim()
+                                &&
+                                ![
+                                    "AND",
+                                    "TO",
+                                    "[",
+                                    "]"
+                                ].includes(part.trim())
+                            ) {
+                                return encodeURIComponent(part);
+                            }
+
+                            return part;
+                        });
+
+                    processedValue =
+                        encodedParts.join("");
+
+                }
+                else if (
+                    fieldDef &&
+                    fieldDef.addQuotes
+                ) {
+
+                    processedValue =
+                        encodeURIComponent(
+                            processedValue
+                        );
+                }
+
+
+                const criterion =
+                    fqOperator === "NOT"
+                        ? `-${fqField}:${processedValue}`
+                        : `${fqField}:${processedValue}`;
+
+
+                fqParams.push(criterion);
+            }
+        }
+
+
+        // -----------------------------------------
+        // Construire la partie q de l'URL
+        // -----------------------------------------
+
+        let qParam = "";
+
+        if (qField && qValue) {
+
+            const fieldDef =
+                searchFields.find(
+                    f => f.id === qField
+                );
+
+            let processedValue = qValue;
+
+
+            if (fieldDef && fieldDef.addQuotes) {
+                processedValue = `"${qValue}"`;
+            }
+
+
+            qParam =
+                `${qField}:${processedValue}`;
+
+        }
+        else if (qValue) {
+
+            qParam = qValue;
+
+        }
+
+
+        // -----------------------------------------
+        // Récupérer les champs sélectionnés pour fl
+        // -----------------------------------------
+
+        const fields = ["uri_s"];
+
+
+        displayFields.forEach(field => {
+
+            if (field.id !== "uri_s") {
+
+                const checkbox =
+                    document.getElementById(field.id);
+
+
+                if (checkbox && checkbox.checked) {
+
+                    if (
+                        field.id ===
+                        "authorWithAffiliation"
+                    ) {
+
+                        fields.push(
+                            "authIdHasPrimaryStructure_fs"
+                        );
+
+                    }
+                    else {
+
+                        fields.push(field.id);
+
+                    }
+                }
+            }
+        });
+
+
+        // -----------------------------------------
+        // Récupérer le champ et l'ordre de tri
+        // -----------------------------------------
+
+        const sortField =
+            document.getElementById(
+                "sort-field"
+            ).value;
+
+        const sortOrder =
+            document.getElementById(
+                "sort-order"
+            ).value;
+
+
+        // -----------------------------------------
+        // Construire l'URL de l'API
+        // -----------------------------------------
+
+        let url =
+            "https://api.archives-ouvertes.fr/search/?";
+
+        const params = [];
+
+
+        if (qParam) {
+
+            if (
+                qParam.includes(" ")
+                ||
+                qParam.includes("\"")
+                ||
+                qParam.includes("[")
+            ) {
+
+                params.push(
+                    `q=${encodeURIComponent(qParam)}`
+                );
+
+            }
+            else {
+
+                params.push(`q=${qParam}`);
+
+            }
+        }
+
+
+        fqParams.forEach(fq => {
+
+            params.push(`fq=${fq}`);
+
+        });
+
+
+        params.push("rows=90000");
+        params.push("wt=json");
+
+
+        if (fields.length > 0) {
+
+            params.push(
+                `fl=${fields.join(",")}`
+            );
+
+        }
+
+
+        if (sortField) {
+
+            params.push(
+                `sort=${sortField} ${sortOrder}`
+            );
+
+        }
+
+
+        url += params.join("&");
+
+
+        // -----------------------------------------
+        // Stocker l'URL et les paramètres actuels
+        // -----------------------------------------
+
+        currentURL = url;
+
+        currentParams = {
+
+            qField,
+            qValue,
+            fqParams,
+            fields,
+            sortField,
+            sortOrder
+
+        };
+
+
+        // -----------------------------------------
+        // Afficher l'URL générée
+        // -----------------------------------------
+
+        document.getElementById(
+            "editable-url"
+        ).value = url;
+
+
+        document.getElementById(
+            "url-section"
+        ).style.display = "block";
+
+
+        // =========================================
+        // NOUVEAU :
+        // faire défiler jusqu'à l'URL générée
+        // =========================================
+
+        scrollToGeneratedURL();
+
+
+        // -----------------------------------------
+        // Afficher le message de chargement
+        // -----------------------------------------
+
+        document.getElementById(
+            "result"
+        ).innerHTML = `
+            <h3>Résultats :</h3>
+            <p id="loading-message">
+                Chargement en cours...
+            </p>
+        `;
+
+
+        // -----------------------------------------
+        // Appel API
+        // -----------------------------------------
+
+        try {
+
+            const response =
+                await fetch(url);
+
+            const data =
+                await response.json();
+
+            resultData = data;
+
+
+            document.getElementById(
+                "result-count"
+            ).textContent =
+                `Nombre de résultats : ${data.response.numFound}`;
+
+
+            if (
+                data.response.numFound === 0
+            ) {
+
+                document.getElementById(
+                    "result"
+                ).innerHTML =
+                    "<p>Aucun résultat trouvé.</p>";
+
+                return;
+            }
+
+
+            const tableHTML =
+                generateResultTable(
+                    data.response.docs,
+                    fields
+                );
+
+
+            document.getElementById(
+                "result"
+            ).innerHTML = `
+                <h3>Résultats :</h3>
+                ${tableHTML}
+            `;
+
+        }
+        catch (error) {
+
+            document.getElementById(
+                "result"
+            ).innerHTML =
+                `<p>Erreur lors de la récupération des données : ${error.message}</p>`;
+
+        }
+
+    }
+
+
+    // =============================================
+    // Fonction pour générer le tableau de résultats
+    // =============================================
+
+    function generateResultTable(docs, fields) {
+
+        const uriColumn =
+            allFields.find(
+                field => field.id === "uri_s"
+            );
+
+
+        const otherColumns =
+            allFields.filter(field =>
+
+                field.id !== "uri_s"
+
+                &&
+
+                (
+                    fields.includes(field.id)
+
+                    ||
+
+                    (
+                        field.id ===
+                        "authorWithAffiliation"
+
+                        &&
+
+                        fields.includes(
+                            "authIdHasPrimaryStructure_fs"
+                        )
+                    )
+                )
+
+            );
+
+
+        const sortedOtherColumns =
+            otherColumns.sort(
+                (a, b) =>
+                    a.label.localeCompare(b.label)
+            );
+
+
+        const columnsToDisplay = [
+            uriColumn,
+            ...sortedOtherColumns
+        ];
+
+
+        let tableHTML = `
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            ${columnsToDisplay
+                                .map(
+                                    column =>
+                                        `<th>${column.label}</th>`
+                                )
+                                .join("")
+                            }
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+        `;
+
+
+        docs.forEach(doc => {
+
+            tableHTML += `
+
+                <tr>
+
+                    ${columnsToDisplay
+                        .map(column => {
+
+                            // ---------------------------------
+                            // URI
+                            // ---------------------------------
+
+                            if (
+                                column.id === "uri_s"
+                            ) {
+
+                                const uri =
+                                    doc.uri_s
+                                    ||
+                                    doc.uri
+                                    ||
+                                    doc.id
+                                    ||
+                                    "N/A";
+
+
+                                return `
+                                    <td>
+                                        <a
+                                            href="${uri}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            ${uri}
+                                        </a>
+                                    </td>
+                                `;
+                            }
+
+
+                            // ---------------------------------
+                            // Auteur + affiliation
+                            // ---------------------------------
+
+                            else if (
+                                column.id ===
+                                "authorWithAffiliation"
+                            ) {
+
+                                if (
+                                    doc.authIdHasPrimaryStructure_fs
+                                    &&
+                                    doc.authIdHasPrimaryStructure_fs.length > 0
+                                ) {
+
+                                    const authorsWithAffiliations =
+                                        doc.authIdHasPrimaryStructure_fs.map(
+                                            entry =>
+                                                formatAuthorWithAffiliation(
+                                                    entry
+                                                )
+                                        );
+
+
+                                    return `
+                                        <td>
+                                            ${authorsWithAffiliations.join("<br>")}
+                                        </td>
+                                    `;
+
+                                }
+                                else {
+
+                                    return `
+                                        <td>N/A</td>
+                                    `;
+                                }
+                            }
+
+
+                            // ---------------------------------
+                            // Champs tableaux
+                            // ---------------------------------
+
+                            else if (
+                                column.isArray
+                                &&
+                                doc[column.id]
+                            ) {
+
+                                return `
+                                    <td>
+                                        ${
+                                            Array.isArray(
+                                                doc[column.id]
+                                            )
+                                            ?
+                                            doc[column.id].join(", ")
+                                            :
+                                            doc[column.id]
+                                            ||
+                                            "N/A"
+                                        }
+                                    </td>
+                                `;
+                            }
+
+
+                            // ---------------------------------
+                            // Champs simples
+                            // ---------------------------------
+
+                            else {
+
+                                return `
+                                    <td>
+                                        ${doc[column.id] || "N/A"}
+                                    </td>
+                                `;
+                            }
+
+                        })
+                        .join("")
+                    }
+
+                </tr>
+
+            `;
+
+        });
+
+
+        tableHTML += `
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        `;
+
+
+        return tableHTML;
+    }
+
+
+    // =============================================
+    // Fonction pour modifier la requête
+    // =============================================
+
+    function editRequest() {
+
+        if (!currentParams) {
+            return;
+        }
+
+
+        document.getElementById(
+            "q-field"
+        ).value =
+            currentParams.qField;
+
+
+        document.getElementById(
+            "q"
+        ).value =
+            currentParams.qValue;
+
+
+        // -----------------------------------------
+        // Critères fq
+        // -----------------------------------------
+
+        for (
+            let i = 1;
+            i <= maxFqCriteria;
+            i++
+        ) {
+
+            const fqField =
+                document.getElementById(
+                    `fq${i}`
+                );
+
+            const fqOperator =
+                document.getElementById(
+                    `fq${i}-operator`
+                );
+
+            const fqValue =
+                document.getElementById(
+                    `fq${i}-value`
+                );
+
+
+            if (
+                i <= currentParams.fqParams.length
+            ) {
+
+                const criterion =
+                    currentParams.fqParams[i - 1];
+
+
+                let operator = "=";
+                let fieldAndValue = criterion;
+
+
+                if (
+                    criterion.startsWith("-")
+                ) {
+
+                    operator = "NOT";
+
+                    fieldAndValue =
+                        criterion.substring(1);
+                }
+
+
+                const [
+                    field,
+                    value
+                ] =
+                    fieldAndValue.split(":");
+
+
+                fqOperator.value = operator;
+                fqField.value = field;
+
+
+                let displayValue =
+                    value || "";
+
+
+                if (
+                    displayValue.startsWith('"')
+                    &&
+                    displayValue.endsWith('"')
+                ) {
+
+                    displayValue =
+                        displayValue.substring(
+                            1,
+                            displayValue.length - 1
+                        );
+
+                }
+
+
+                fqValue.value =
+                    decodeURIComponent(
+                        displayValue
+                    );
+
+            }
+            else {
+
+                fqOperator.value = "=";
+                fqField.value = "";
+                fqValue.value = "";
+
+            }
+
+        }
+
+
+        // -----------------------------------------
+        // Champs fl
+        // -----------------------------------------
+
+        displayFields.forEach(field => {
+
+            const checkbox =
+                document.getElementById(
+                    field.id
+                );
+
+
+            if (checkbox) {
+
+                if (
+                    field.id ===
+                    "authorWithAffiliation"
+                ) {
+
+                    checkbox.checked =
+                        currentParams.fields.includes(
+                            "authIdHasPrimaryStructure_fs"
+                        );
+
+                }
+                else {
+
+                    checkbox.checked =
+                        currentParams.fields.includes(
+                            field.id
+                        );
+
+                }
+            }
+
+        });
+
+
+        // -----------------------------------------
+        // Tri
+        // -----------------------------------------
+
+        if (
+            currentParams.sortField
+            &&
+            currentParams.sortOrder
+        ) {
+
+            document.getElementById(
+                "sort-field"
+            ).value =
+                currentParams.sortField;
+
+
+            document.getElementById(
+                "sort-order"
+            ).value =
+                currentParams.sortOrder;
+
+        }
+        else {
+
+            document.getElementById(
+                "sort-field"
+            ).value =
+                "publicationDateY_i";
+
+
+            document.getElementById(
+                "sort-order"
+            ).value =
+                "desc";
+        }
+
+
+        // -----------------------------------------
+        // Rendre l'URL éditable
+        // -----------------------------------------
+
+        document.getElementById(
+            "editable-url"
+        ).readOnly = false;
+
+    }
+
+
+    // =============================================
+    // Fonction pour valider l'URL modifiée
+    // =============================================
+
+    async function validateEditedURL() {
+
+        const editedURL =
+            document.getElementById(
+                "editable-url"
+            ).value;
+
+
+        if (!editedURL) {
+            return;
+        }
+
+
+        currentURL = editedURL;
+
+
+        document.getElementById(
+            "editable-url"
+        ).readOnly = true;
+
+
+        try {
+
+            const urlParams =
+                new URL(editedURL);
+
+
+            // -----------------------------------------
+            // Récupérer le tri depuis l'URL
+            // -----------------------------------------
+
+            const sortParam =
+                urlParams.searchParams.get("sort");
+
+
+            if (sortParam) {
+
+                const [
+                    sortField,
+                    sortOrder
+                ] =
+                    sortParam.split(" ");
+
+
+                document.getElementById(
+                    "sort-field"
+                ).value =
+                    sortField;
+
+
+                document.getElementById(
+                    "sort-order"
+                ).value =
+                    sortOrder || "asc";
+
+            }
+            else {
+
+                document.getElementById(
+                    "sort-field"
+                ).value =
+                    "publicationDateY_i";
+
+
+                document.getElementById(
+                    "sort-order"
+                ).value =
+                    "desc";
+            }
+
+
+            // -----------------------------------------
+            // Récupérer les champs fl
+            // -----------------------------------------
+
+            const flParam =
+                urlParams.searchParams.get("fl");
+
+
+            const fields =
+                flParam
+                    ?
+                    flParam.split(",")
+                    :
+                    [];
+
+
+            displayFields.forEach(field => {
+
+                const checkbox =
+                    document.getElementById(
+                        field.id
+                    );
+
+
+                if (checkbox) {
+
+                    if (
+                        field.id ===
+                        "authorWithAffiliation"
+                    ) {
+
+                        checkbox.checked =
+                            fields.includes(
+                                "authIdHasPrimaryStructure_fs"
+                            );
+
+                    }
+                    else {
+
+                        checkbox.checked =
+                            fields.includes(
+                                field.id
+                            );
+
+                    }
+                }
+
+            });
+
+
+            // -----------------------------------------
+            // Message de chargement
+            // -----------------------------------------
+
+            document.getElementById(
+                "result"
+            ).innerHTML = `
+
+                <h3>Résultats :</h3>
+
+                <p id="loading-message">
+                    Chargement en cours...
+                </p>
+
+            `;
+
+
+            // -----------------------------------------
+            // Appel API
+            // -----------------------------------------
+
+            const response =
+                await fetch(editedURL);
+
+            const data =
+                await response.json();
+
+
+            resultData = data;
+
+
+            document.getElementById(
+                "result-count"
+            ).textContent =
+                `Nombre de résultats : ${data.response.numFound}`;
+
+
+            if (
+                data.response.numFound === 0
+            ) {
+
+                document.getElementById(
+                    "result"
+                ).innerHTML =
+                    "<p>Aucun résultat trouvé.</p>";
+
+                return;
+            }
+
+
+            const tableHTML =
+                generateResultTable(
+                    data.response.docs,
+                    fields
+                );
+
+
+            document.getElementById(
+                "result"
+            ).innerHTML = `
+
+                <h3>Résultats :</h3>
+
+                ${tableHTML}
+
+            `;
+
+        }
+        catch (error) {
+
+            document.getElementById(
+                "result"
+            ).innerHTML =
+                `<p>Erreur lors de la récupération des données : ${error.message}</p>`;
+
+        }
+
+    }
+
+
+    // =============================================
+    // Fonction pour relancer la requête
+    // =============================================
+
+    async function relaunchAPI() {
+
+        if (!currentURL) {
+            return;
+        }
+
+
+        document.getElementById(
+            "result"
+        ).innerHTML = `
+
+            <h3>Résultats :</h3>
+
+            <p id="loading-message">
+                Chargement en cours...
+            </p>
+
+        `;
+
+
+        try {
+
+            const response =
+                await fetch(currentURL);
+
+            const data =
+                await response.json();
+
+
+            resultData = data;
+
+
+            document.getElementById(
+                "result-count"
+            ).textContent =
+                `Nombre de résultats : ${data.response.numFound}`;
+
+
+            if (
+                data.response.numFound === 0
+            ) {
+
+                document.getElementById(
+                    "result"
+                ).innerHTML =
+                    "<p>Aucun résultat trouvé.</p>";
+
+                return;
+            }
+
+
+            const fields =
+                currentParams.fields;
+
+
+            const tableHTML =
+                generateResultTable(
+                    data.response.docs,
+                    fields
+                );
+
+
+            document.getElementById(
+                "result"
+            ).innerHTML = `
+
+                <h3>Résultats :</h3>
+
+                ${tableHTML}
+
+            `;
+
+        }
+        catch (error) {
+
+            document.getElementById(
+                "result"
+            ).innerHTML =
+                `<p>Erreur lors de la récupération des données : ${error.message}</p>`;
+
+        }
+
+    }
+
+
+    // =============================================
+    // Fonction pour exporter en CSV
+    // =============================================
+
+    function exportToCSV() {
+
+        if (
+            !resultData
+            ||
+            !resultData.response
+            ||
+            !resultData.response.docs
+        ) {
+
+            alert(
+                "Aucune donnée à exporter. Veuillez d'abord générer des résultats."
+            );
+
+            return;
+        }
+
+
+        const fields =
+            currentParams.fields;
+
+
+        const columnsToDisplay =
+            allFields.filter(field =>
+
+                field.id !== "uri_s"
+
+                &&
+
+                (
+                    fields.includes(field.id)
+
+                    ||
+
+                    (
+                        field.id ===
+                        "authorWithAffiliation"
+
+                        &&
+                        fields.includes(
+                            "authIdHasPrimaryStructure_fs"
+                        )
+                    )
+                )
+
+            );
+
+
+        const header =
+            columnsToDisplay
+                .map(column => column.label)
+                .join(",");
+
+
+        const rows =
+            resultData.response.docs.map(doc => {
+
+                return columnsToDisplay
+                    .map(column => {
+
+                        // ---------------------------------
+                        // Auteur + affiliation
+                        // ---------------------------------
+
+                        if (
+                            column.id ===
+                            "authorWithAffiliation"
+                        ) {
+
+                            if (
+                                doc.authIdHasPrimaryStructure_fs
+                                &&
+                                doc.authIdHasPrimaryStructure_fs.length > 0
+                            ) {
+
+                                const authorsWithAffiliations =
+                                    doc.authIdHasPrimaryStructure_fs.map(
+                                        entry => {
+
+                                            return `"${formatAuthorWithAffiliation(
+                                                entry
+                                            )}"`;
+
+                                        }
+                                    );
+
+
+                                return authorsWithAffiliations
+                                    .join("; ");
+
+                            }
+                            else {
+
+                                return `"N/A"`;
+
+                            }
+                        }
+
+
+                        // ---------------------------------
+                        // Champs tableaux
+                        // ---------------------------------
+
+                        else if (
+                            column.isArray
+                            &&
+                            doc[column.id]
+                        ) {
+
+                            return `"${
+
+                                Array.isArray(
+                                    doc[column.id]
+                                )
+
+                                ?
+
+                                doc[column.id].join("; ")
+
+                                :
+
+                                doc[column.id]
+
+                            }"`;
+
+                        }
+
+
+                        // ---------------------------------
+                        // Champs simples
+                        // ---------------------------------
+
+                        else {
+
+                            return `"${
+
+                                doc[column.id]
+                                ||
+                                "N/A"
+
+                            }"`;
+
+                        }
+
+                    })
+                    .join(",");
+
+            });
+
+
+        const csvContent =
+            [header, ...rows].join("\n");
+
+
+        const blob =
+            new Blob(
+                [csvContent],
+                {
+                    type:
+                        "text/csv;charset=utf-8;"
+                }
+            );
+
+
+        const url =
+            URL.createObjectURL(blob);
+
+
+        const link =
+            document.createElement("a");
+
+
+        link.setAttribute(
+            "href",
+            url
+        );
+
+
+        link.setAttribute(
+            "download",
+            "resultats_hal.csv"
+        );
+
+
+        link.style.visibility =
+            "hidden";
+
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        document.body.removeChild(link);
+
+    }
+
+
+    // =============================================
+    // Fonction pour exporter en Excel
+    // =============================================
+
+    function exportToExcel() {
+
+        if (
+            !resultData
+            ||
+            !resultData.response
+            ||
+            !resultData.response.docs
+        ) {
+
+            alert(
+                "Aucune donnée à exporter. Veuillez d'abord générer des résultats."
+            );
+
+            return;
+        }
+
+
+        const fields =
+            currentParams.fields;
+
+
+        const columnsToDisplay =
+            allFields.filter(field =>
+
+                field.id !== "uri_s"
+
+                &&
+
+                (
+                    fields.includes(field.id)
+
+                    ||
+
+                    (
+                        field.id ===
+                        "authorWithAffiliation"
+
+                        &&
+                        fields.includes(
+                            "authIdHasPrimaryStructure_fs"
+                        )
+                    )
+                )
+
+            );
+
+
+        const excelData =
+            resultData.response.docs.map(doc => {
+
+                const row = {};
+
+
+                columnsToDisplay.forEach(column => {
+
+                    let value;
+
+
+                    // ---------------------------------
+                    // Auteur + affiliation
+                    // ---------------------------------
+
+                    if (
+                        column.id ===
+                        "authorWithAffiliation"
+                    ) {
+
+                        if (
+                            doc.authIdHasPrimaryStructure_fs
+                            &&
+                            doc.authIdHasPrimaryStructure_fs.length > 0
+                        ) {
+
+                            value =
+                                doc.authIdHasPrimaryStructure_fs
+                                    .map(entry =>
+                                        formatAuthorWithAffiliation(
+                                            entry
+                                        )
+                                    )
+                                    .join("; ");
+
+                        }
+                        else {
+
+                            value = "N/A";
+
+                        }
+                    }
+
+
+                    // ---------------------------------
+                    // Valeur absente
+                    // ---------------------------------
+
+                    else if (
+                        doc[column.id] === undefined
+                        ||
+                        doc[column.id] === null
+                    ) {
+
+                        value = "N/A";
+
+                    }
+
+
+                    // ---------------------------------
+                    // Tableau
+                    // ---------------------------------
+
+                    else if (
+                        Array.isArray(
+                            doc[column.id]
+                        )
+                    ) {
+
+                        value =
+                            doc[column.id].join("; ");
+
+                    }
+
+
+                    // ---------------------------------
+                    // Objet
+                    // ---------------------------------
+
+                    else if (
+                        typeof doc[column.id] ===
+                        "object"
+                    ) {
+
+                        value =
+                            JSON.stringify(
+                                doc[column.id]
+                            );
+
+                    }
+
+
+                    // ---------------------------------
+                    // Valeur simple
+                    // ---------------------------------
+
+                    else {
+
+                        value =
+                            doc[column.id];
+
+                    }
+
+
+                    row[column.label] =
+                        value;
+
+                });
+
+
+                return row;
+
+            });
+
+
+        const worksheet =
+            XLSX.utils.json_to_sheet(
+                excelData,
+                {
+                    header:
+                        columnsToDisplay.map(
+                            col => col.label
+                        )
+                }
+            );
+
+
+        const workbook =
+            XLSX.utils.book_new();
+
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            worksheet,
+            "Résultats HAL"
+        );
+
+
+        XLSX.writeFile(
+            workbook,
+            "resultats_hal.xlsx"
+        );
+
+    }
+
+</script>
+
+</body>
+</html>
